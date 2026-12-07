@@ -24,6 +24,7 @@ def _load_dotenv() -> None:
 _load_dotenv()
 
 from fastapi import FastAPI, HTTPException, Query, Request, Response, UploadFile, File  # noqa: E402
+from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
 from fastapi.responses import JSONResponse, PlainTextResponse, Response as RawResponse  # noqa: E402
 from pydantic import BaseModel  # noqa: E402
 
@@ -88,6 +89,15 @@ async def require_auth(request: Request, call_next):
         if not has_cookie and not has_key:
             return JSONResponse({"detail": "Not logged in."}, status_code=401)
     return await call_next(request)
+
+
+# The pricing app's "Add to inventory" button calls /api/ingest cross-origin, authenticated
+# by API key rather than cookie, so it's safe to allow any origin here. Added after the
+# middleware above (Starlette wraps middleware in reverse-registration order) so CORS
+# preflight (OPTIONS) requests are answered before require_auth would otherwise 401 them.
+app.add_middleware(
+    CORSMiddleware, allow_origins=["*"], allow_methods=["POST", "OPTIONS"], allow_headers=["Content-Type", "X-API-Key"],
+)
 
 
 @app.get("/api/session")
