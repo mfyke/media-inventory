@@ -108,6 +108,8 @@ input, select {
 .pos { color: var(--good); }
 .neg { color: var(--bad); }
 .toolbar { margin-bottom: 10px; }
+.toolbar select { flex: 0 0 auto; width: auto; }
+.toolbar input { flex: 1; min-width: 0; }
 
 .card {
   background: var(--panel);

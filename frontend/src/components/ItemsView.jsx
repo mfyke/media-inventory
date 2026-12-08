@@ -320,7 +320,7 @@ export default function ItemsView({ categories }) {
           <option value="shipped">Shipped</option>
           <option value="sold">Sold</option>
         </select>
-        <input placeholder="Search title, SKU, code…" value={q} onChange={(e) => setQ(e.target.value)} style={{ flex: 1 }} />
+        <input placeholder="Search title, SKU, code…" value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
       {selected.size > 0 && (
         <BulkBar categories={categories} selected={selected} onApplied={onBulkApplied} onClear={() => setSelected(new Set())} />
