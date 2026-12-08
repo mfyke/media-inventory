@@ -34,6 +34,8 @@ export const login = (username, password) =>
 export const logout = () => request("/api/logout", { method: "POST" });
 export const account = () => request("/api/account");
 export const regenerateApiKey = () => request("/api/account/api-key", { method: "POST" });
+export const getExportDefaults = () => request("/api/account/settings");
+export const updateExportDefaults = (patch) => request("/api/account/settings", { method: "PATCH", json: patch });
 
 export const listCategories = () => request("/api/categories");
 export const createCategory = (name) => request("/api/categories", { method: "POST", json: { name } });
@@ -44,6 +46,7 @@ export const getItem = (id) => request(`/api/items/${id}`);
 export const createItem = (item) => request("/api/items", { method: "POST", json: item });
 export const updateItem = (id, patch) => request(`/api/items/${id}`, { method: "PATCH", json: patch });
 export const deleteItem = (id) => request(`/api/items/${id}`, { method: "DELETE" });
+export const bulkUpdateItems = (ids, patch) => request("/api/items/bulk", { method: "POST", json: { ids, patch } });
 
 export async function uploadPhoto(itemId, file) {
   const form = new FormData();

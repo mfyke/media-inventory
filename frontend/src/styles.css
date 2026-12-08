@@ -138,6 +138,10 @@ ul.plain li:first-child { border-top: 0; }
 .noimg.sm { display: grid; place-items: center; background: var(--panel-2); color: var(--muted); font-size: 1.1rem; }
 .item-edit { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 10px; }
 .item-edit .row { gap: 10px; }
+.select-box { width: 20px; height: 20px; flex-shrink: 0; accent-color: var(--accent); }
+.bulk-bar { border-color: var(--accent); }
+.bulk-bar .row { margin-top: 8px; }
+.bulk-bar select { width: auto; flex: 1; }
 
 /* scanner (shared with pricing app's component) */
 .scanner { margin-bottom: 12px; }

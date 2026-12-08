@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { deleteItem, listItems, updateItem, uploadPhoto } from "../api.js";
+import { bulkUpdateItems, deleteItem, listItems, updateItem, uploadPhoto } from "../api.js";
 import { CHANNELS, CONDITION_LABEL, CONDITIONS, STATUSES } from "../storage.js";
 
 function Thumb({ item, onChanged }) {
@@ -26,7 +26,7 @@ function Thumb({ item, onChanged }) {
   );
 }
 
-function ItemCard({ item, categories, onChanged }) {
+function ItemCard({ item, categories, onChanged, selected, onToggleSelect }) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(item);
   useEffect(() => setDraft(item), [item]);
@@ -55,6 +55,13 @@ function ItemCard({ item, categories, onChanged }) {
     <section className="card item">
       <div className="row between" onClick={() => setOpen((o) => !o)}>
         <div className="row">
+          <input
+            type="checkbox"
+            className="select-box"
+            checked={selected}
+            onClick={(e) => e.stopPropagation()}
+            onChange={() => onToggleSelect(item.id)}
+          />
           <Thumb item={item} onChanged={() => onChanged()} />
           <div>
             <h3>{item.title}</h3>
@@ -136,11 +143,76 @@ function ItemCard({ item, categories, onChanged }) {
   );
 }
 
+function BulkBar({ categories, selected, onApplied, onClear }) {
+  const [field, setField] = useState("status");
+  const [value, setValue] = useState(STATUSES[0]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+
+  const options = {
+    status: STATUSES,
+    channel: CHANNELS,
+    condition: CONDITIONS,
+    category_id: categories.map((c) => String(c.id)),
+  };
+
+  function changeField(f) {
+    setField(f);
+    setValue(f === "category_id" ? (categories[0] ? String(categories[0].id) : "") : options[f][0]);
+  }
+
+  async function apply() {
+    setBusy(true);
+    setError(null);
+    try {
+      const patch = { [field]: field === "category_id" ? (value ? Number(value) : null) : value };
+      const { items } = await bulkUpdateItems([...selected], patch);
+      onApplied(items);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="card bulk-bar">
+      <div className="row between">
+        <b>{selected.size} selected</b>
+        <button className="ghost small" onClick={onClear}>Clear</button>
+      </div>
+      <div className="row">
+        <select value={field} onChange={(e) => changeField(e.target.value)}>
+          <option value="status">Status</option>
+          <option value="channel">Channel</option>
+          <option value="condition">Condition</option>
+          <option value="category_id">Category</option>
+        </select>
+        {field === "category_id" ? (
+          <select value={value} onChange={(e) => setValue(e.target.value)}>
+            {categories.length === 0 && <option value="">No categories yet</option>}
+            {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+        ) : (
+          <select value={value} onChange={(e) => setValue(e.target.value)}>
+            {options[field].map((o) => (
+              <option key={o} value={o}>{field === "condition" ? CONDITION_LABEL[o] : o}</option>
+            ))}
+          </select>
+        )}
+        <button className="primary small" onClick={apply} disabled={busy}>Apply</button>
+      </div>
+      {error && <p className="error">{error}</p>}
+    </section>
+  );
+}
+
 export default function ItemsView({ categories }) {
   const [items, setItems] = useState(null);
   const [status, setStatus] = useState("");
   const [q, setQ] = useState("");
   const [error, setError] = useState(null);
+  const [selected, setSelected] = useState(new Set());
 
   async function load() {
     try {
@@ -149,6 +221,7 @@ export default function ItemsView({ categories }) {
       if (q) params.q = q;
       const data = await listItems(params);
       setItems(data.items);
+      setSelected(new Set());
     } catch (err) {
       setError(err.message);
     }
@@ -159,11 +232,26 @@ export default function ItemsView({ categories }) {
   function onChanged(updated, removedId) {
     if (removedId != null) {
       setItems((list) => list.filter((i) => i.id !== removedId));
+      setSelected((s) => { const next = new Set(s); next.delete(removedId); return next; });
     } else if (updated) {
       setItems((list) => list.map((i) => (i.id === updated.id ? { ...i, ...updated } : i)));
     } else {
       load();
     }
+  }
+
+  function toggleSelect(id) {
+    setSelected((s) => {
+      const next = new Set(s);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  }
+
+  function onBulkApplied(updatedItems) {
+    const byId = new Map(updatedItems.map((i) => [i.id, i]));
+    setItems((list) => list.map((i) => (byId.has(i.id) ? { ...i, ...byId.get(i.id) } : i)));
+    setSelected(new Set());
   }
 
   return (
@@ -180,6 +268,9 @@ export default function ItemsView({ categories }) {
           <input placeholder="Search title, SKU, code…" value={q} onChange={(e) => setQ(e.target.value)} />
         </form>
       </div>
+      {selected.size > 0 && (
+        <BulkBar categories={categories} selected={selected} onApplied={onBulkApplied} onClear={() => setSelected(new Set())} />
+      )}
       {error && <p className="error">{error}</p>}
       {items === null ? (
         <div className="loading"><div className="spinner" /></div>
@@ -187,7 +278,10 @@ export default function ItemsView({ categories }) {
         <p className="note muted">No items yet. Add one, or send items here from the pricing app.</p>
       ) : (
         items.map((item) => (
-          <ItemCard key={item.id} item={item} categories={categories} onChanged={onChanged} />
+          <ItemCard
+            key={item.id} item={item} categories={categories} onChanged={onChanged}
+            selected={selected.has(item.id)} onToggleSelect={toggleSelect}
+          />
         ))
       )}
     </div>

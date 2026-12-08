@@ -40,35 +40,45 @@ def _photo_url(item: dict, base_url: str) -> str:
     return item.get("image_url") or ""
 
 
-def amazon_csv(items: list[dict], base_url: str) -> str:
+def amazon_csv(items: list[dict], base_url: str, defaults: Optional[dict] = None) -> str:
+    defaults = defaults or {}
+    fulfillment = defaults.get("amazon_fulfillment_channel") or "DEFAULT"  # DEFAULT = merchant-fulfilled, AMAZON_NA = FBA
     buf = io.StringIO()
     w = csv.writer(buf)
     w.writerow([
         "sku", "asin", "upc_ean_isbn", "title", "price", "quantity",
-        "condition-type", "condition-note", "photo-url",
+        "condition-type", "condition-note", "photo-url", "fulfillment-channel",
     ])
     for item in items:
         w.writerow([
             item["sku"], item.get("asin") or "", item.get("code") or "", item["title"],
             _price(item, "amazon") or "", item["quantity"],
             AMAZON_CONDITION.get(item["condition"], "UsedGood"), item.get("condition_note") or "",
-            _photo_url(item, base_url),
+            _photo_url(item, base_url), fulfillment,
         ])
     return buf.getvalue()
 
 
-def ebay_csv(items: list[dict], base_url: str) -> str:
+def ebay_csv(items: list[dict], base_url: str, defaults: Optional[dict] = None) -> str:
+    defaults = defaults or {}
+    category = defaults.get("ebay_category_id") or ""
+    location = defaults.get("ebay_location") or ""
+    payment = defaults.get("ebay_payment_profile") or ""
+    returns = defaults.get("ebay_return_profile") or ""
+    shipping = defaults.get("ebay_shipping_profile") or ""
+
     buf = io.StringIO()
     w = csv.writer(buf)
     w.writerow([
-        "Action", "CustomLabel", "Title", "ConditionID", "PicURL", "Quantity",
-        "Format", "Duration", "StartPrice", "Description",
+        "Action", "CustomLabel", "Category", "Title", "ConditionID", "PicURL", "Quantity",
+        "Format", "Duration", "StartPrice", "Description", "Location",
+        "PaymentProfileName", "ReturnProfileName", "ShippingProfileName",
     ])
     for item in items:
         desc = item.get("notes") or item.get("condition_note") or item["title"]
         w.writerow([
-            "Add", item["sku"], item["title"][:80], EBAY_CONDITION_ID.get(item["condition"], "3000"),
+            "Add", item["sku"], category, item["title"][:80], EBAY_CONDITION_ID.get(item["condition"], "3000"),
             _photo_url(item, base_url), item["quantity"], "FixedPrice", "GTC",
-            _price(item, "ebay") or "", desc,
+            _price(item, "ebay") or "", desc, location, payment, returns, shipping,
         ])
     return buf.getvalue()

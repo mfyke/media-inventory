@@ -2,11 +2,12 @@
 
     .venv/Scripts/uvicorn api.index:app --reload --port 8001
 """
+import json
 import os
 import sys
 from datetime import date
 from pathlib import Path
-from typing import Optional
+from typing import List, Optional
 
 sys.path.insert(0, os.path.dirname(__file__))
 
@@ -426,6 +427,35 @@ async def delete_item(item_id: int, request: Request):
     return {"ok": True}
 
 
+class BulkPatchIn(BaseModel):
+    ids: List[int]
+    patch: ItemPatch
+
+
+@app.post("/api/items/bulk")
+async def bulk_update_items(body: BulkPatchIn, request: Request):
+    me = current_user(request)
+    values = body.patch.dict(exclude_unset=True)
+    if not body.ids or not values:
+        raise HTTPException(400, "Provide at least one id and one field to update.")
+    for key, allowed in (
+        ("media", MEDIA_TYPES), ("condition", CONDITIONS), ("channel", CHANNELS), ("status", STATUSES),
+    ):
+        if key in values and values[key] not in allowed:
+            raise HTTPException(400, f"{key} must be one of {sorted(allowed)}")
+    with db.engine().begin() as conn:
+        result = conn.execute(
+            db.items.update()
+            .where(db.items.c.id.in_(body.ids), db.items.c.user_id == me["id"])
+            .values(**values)
+        )
+        rows = conn.execute(
+            db.items.select().where(db.items.c.id.in_(body.ids), db.items.c.user_id == me["id"])
+        ).mappings().all()
+        items = [_with_photo(conn, _row(r)) for r in rows]
+    return {"updated": result.rowcount, "items": items}
+
+
 # --- photos ----------------------------------------------------------------
 
 import secrets  # noqa: E402
@@ -541,6 +571,28 @@ async def account(request: Request):
     return {"username": me["username"], "is_admin": me["is_admin"], "has_api_key": bool(me["api_key_hash"])}
 
 
+def _load_settings(user: dict) -> dict:
+    try:
+        return json.loads(user["settings"]) if user["settings"] else {}
+    except (TypeError, ValueError):
+        return {}
+
+
+@app.get("/api/account/settings")
+async def get_export_defaults(request: Request):
+    return _load_settings(current_user(request))
+
+
+@app.patch("/api/account/settings")
+async def update_export_defaults(body: dict, request: Request):
+    me = current_user(request)
+    current = _load_settings(me)
+    current.update(body)
+    with db.engine().begin() as conn:
+        conn.execute(db.users.update().where(db.users.c.id == me["id"]).values(settings=json.dumps(current)))
+    return current
+
+
 # --- export ------------------------------------------------------------------
 
 @app.get("/api/export.csv")
@@ -562,7 +614,11 @@ async def export_csv(
         items = [_with_photo(conn, _row(r)) for r in rows]
 
     base_url = str(request.base_url).rstrip("/")
-    body = _export.amazon_csv(items, base_url) if channel == "amazon" else _export.ebay_csv(items, base_url)
+    defaults = _load_settings(me)
+    body = (
+        _export.amazon_csv(items, base_url, defaults) if channel == "amazon"
+        else _export.ebay_csv(items, base_url, defaults)
+    )
     return PlainTextResponse(
         body, media_type="text/csv",
         headers={"Content-Disposition": f'attachment; filename="{channel}-listings.csv"'},

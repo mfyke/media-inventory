@@ -1,13 +1,35 @@
 import { useEffect, useState } from "react";
-import { account, createCategory, deleteCategory, regenerateApiKey } from "../api.js";
+import {
+  account, createCategory, deleteCategory, getExportDefaults, regenerateApiKey, updateExportDefaults,
+} from "../api.js";
+
+const EXPORT_FIELDS = [
+  ["amazon_fulfillment_channel", "Amazon fulfillment channel", "DEFAULT (merchant) or AMAZON_NA (FBA)"],
+  ["ebay_category_id", "eBay category ID", "e.g. 11232"],
+  ["ebay_location", "eBay item location", "city, state or zip"],
+  ["ebay_payment_profile", "eBay payment profile name", ""],
+  ["ebay_return_profile", "eBay return profile name", ""],
+  ["ebay_shipping_profile", "eBay shipping profile name", ""],
+];
 
 export default function SettingsView({ categories, onCategoriesChanged, onLogout }) {
   const [acc, setAcc] = useState(null);
   const [newCategory, setNewCategory] = useState("");
   const [apiKey, setApiKey] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [exportDefaults, setExportDefaults] = useState(null);
+  const [savedDefaults, setSavedDefaults] = useState(false);
 
   useEffect(() => { account().then(setAcc).catch(() => {}); }, []);
+  useEffect(() => { getExportDefaults().then(setExportDefaults).catch(() => setExportDefaults({})); }, []);
+
+  async function saveExportDefaults(e) {
+    e.preventDefault();
+    const saved = await updateExportDefaults(exportDefaults);
+    setExportDefaults(saved);
+    setSavedDefaults(true);
+    setTimeout(() => setSavedDefaults(false), 1500);
+  }
 
   async function addCategory(e) {
     e.preventDefault();
@@ -58,6 +80,29 @@ export default function SettingsView({ categories, onCategoriesChanged, onLogout
         <button className="ghost small" onClick={regen} disabled={busy}>
           {acc?.has_api_key ? "Regenerate key" : "Generate key"}
         </button>
+      </section>
+
+      <section className="card">
+        <h3>Export defaults</h3>
+        <p className="fine">
+          Filled into every row of the exported CSV automatically, so you don't have to add
+          the same account-wide values to each listing by hand.
+        </p>
+        {exportDefaults && (
+          <form onSubmit={saveExportDefaults}>
+            {EXPORT_FIELDS.map(([key, label, placeholder]) => (
+              <label key={key} className="field">
+                <span>{label}</span>
+                <input
+                  value={exportDefaults[key] ?? ""}
+                  placeholder={placeholder}
+                  onChange={(e) => setExportDefaults((d) => ({ ...d, [key]: e.target.value }))}
+                />
+              </label>
+            ))}
+            <button className="ghost small">{savedDefaults ? "Saved ✓" : "Save defaults"}</button>
+          </form>
+        )}
       </section>
 
       <section className="card">
