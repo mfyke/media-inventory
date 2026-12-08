@@ -9,9 +9,16 @@ from pathlib import Path
 
 from sqlalchemy import (
     Boolean, Column, DateTime, Float, ForeignKey, Integer, LargeBinary, MetaData,
-    String, Table, Text, UniqueConstraint, create_engine,
+    String, Table, Text, UniqueConstraint, create_engine, text,
 )
 from sqlalchemy.pool import NullPool
+
+# Columns added after the tables already existed in production. metadata.create_all()
+# only creates missing tables, not missing columns, so new columns need a manual
+# idempotent ALTER TABLE here instead of a real migration tool.
+NEW_COLUMNS = [
+    ("items", "sold_gross_price", "DOUBLE PRECISION", "REAL"),
+]
 
 metadata = MetaData()
 
@@ -64,7 +71,8 @@ items = Table(
     Column("amazon_fee_fixed", Float),   # Amazon fees minus the 15% referral (FBA + closing fee)
     Column("ebay_price", Float),
     Column("status", String(10), nullable=False, default="sourced"),  # sourced listed shipped sold
-    Column("sold_price", Float),  # per unit
+    Column("sold_price", Float),        # net proceeds per unit, after fees & shipping
+    Column("sold_gross_price", Float),  # what the buyer paid per unit, before fees — informational only
     Column("sold_on", String(10)),
     Column("notes", Text),
     Column("created_at", DateTime(timezone=True), default=now),
@@ -101,6 +109,18 @@ def is_postgres() -> bool:
     return _url().startswith("postgresql")
 
 
+def _migrate(eng) -> None:
+    postgres = eng.dialect.name == "postgresql"
+    with eng.begin() as conn:
+        for table, column, pg_type, sqlite_type in NEW_COLUMNS:
+            if postgres:
+                conn.execute(text(f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS {column} {pg_type}"))
+            else:
+                existing = {row[1] for row in conn.execute(text(f"PRAGMA table_info({table})"))}
+                if column not in existing:
+                    conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} {sqlite_type}"))
+
+
 _engine = None
 
 
@@ -120,4 +140,5 @@ def engine():
             # server-side prepared statements.
             _engine = create_engine(url, poolclass=NullPool, connect_args={"prepare_threshold": None})
         metadata.create_all(_engine)
+        _migrate(_engine)
     return _engine

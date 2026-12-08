@@ -24,6 +24,7 @@ def _load_dotenv() -> None:
 
 _load_dotenv()
 
+import sqlalchemy as sa  # noqa: E402
 from fastapi import FastAPI, HTTPException, Query, Request, Response, UploadFile, File  # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
 from fastapi.responses import JSONResponse, PlainTextResponse, Response as RawResponse  # noqa: E402
@@ -264,6 +265,7 @@ class ItemIn(BaseModel):
     ebay_price: Optional[float] = None
     status: str = "sourced"
     sold_price: Optional[float] = None
+    sold_gross_price: Optional[float] = None
     sold_on: Optional[str] = None
     notes: Optional[str] = None
 
@@ -289,6 +291,7 @@ class ItemPatch(BaseModel):
     ebay_price: Optional[float] = None
     status: Optional[str] = None
     sold_price: Optional[float] = None
+    sold_gross_price: Optional[float] = None
     sold_on: Optional[str] = None
     notes: Optional[str] = None
 
@@ -316,6 +319,25 @@ def _with_photo(conn, item: dict) -> dict:
     return item
 
 
+def _items_filter(me: dict, status, channel, media, q, ids):
+    cond = [db.items.c.user_id == me["id"]]
+    if status:
+        cond.append(db.items.c.status == status)
+    if channel:
+        cond.append(db.items.c.channel == channel)
+    if media:
+        cond.append(db.items.c.media == media)
+    if q:
+        needle = f"%{q}%"
+        cond.append(sa.or_(
+            db.items.c.title.ilike(needle), db.items.c.sku.ilike(needle), db.items.c.code.ilike(needle),
+        ))
+    if ids:
+        id_list = [int(i) for i in ids.split(",") if i.strip().isdigit()]
+        cond.append(db.items.c.id.in_(id_list))
+    return cond
+
+
 @app.get("/api/items")
 async def list_items(
     request: Request,
@@ -324,33 +346,37 @@ async def list_items(
     media: Optional[str] = None,
     q: Optional[str] = None,
     ids: Optional[str] = Query(None),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(50, ge=1, le=200),
 ):
     me = current_user(request)
-    stmt = db.items.select().where(db.items.c.user_id == me["id"])
-    if status:
-        stmt = stmt.where(db.items.c.status == status)
-    if channel:
-        stmt = stmt.where(db.items.c.channel == channel)
-    if media:
-        stmt = stmt.where(db.items.c.media == media)
-    if ids:
-        id_list = [int(i) for i in ids.split(",") if i.strip().isdigit()]
-        stmt = stmt.where(db.items.c.id.in_(id_list))
-    stmt = stmt.order_by(db.items.c.created_at.desc())
+    cond = _items_filter(me, status, channel, media, q, ids)
+
+    stmt = (
+        db.items.select().where(*cond)
+        .order_by(db.items.c.created_at.desc())
+        .limit(page_size).offset((page - 1) * page_size)
+    )
+    count_stmt = sa.select(sa.func.count()).select_from(db.items).where(*cond)
+    stats_stmt = sa.select(
+        sa.func.coalesce(sa.func.sum(db.items.c.cost * db.items.c.quantity), 0),
+        sa.func.coalesce(sa.func.sum(sa.case(
+            (db.items.c.sold_price.isnot(None), (db.items.c.sold_price - db.items.c.cost) * db.items.c.quantity),
+            else_=0,
+        )), 0),
+        sa.func.count(sa.case((db.items.c.sold_price.isnot(None), 1))),
+    ).select_from(db.items).where(*cond)
 
     with db.engine().begin() as conn:
         rows = conn.execute(stmt).mappings().all()
         items = [_with_photo(conn, _row(r)) for r in rows]
+        total = conn.execute(count_stmt).scalar_one()
+        invested, realized, sold_count = conn.execute(stats_stmt).one()
 
-    if q:
-        needle = q.lower()
-        items = [
-            i for i in items
-            if needle in (i["title"] or "").lower()
-            or needle in (i["sku"] or "").lower()
-            or needle in (i["code"] or "").lower()
-        ]
-    return {"items": items}
+    return {
+        "items": items, "total": total, "page": page, "page_size": page_size,
+        "stats": {"invested": invested, "realized_profit": realized, "sold_count": sold_count},
+    }
 
 
 @app.post("/api/items")

@@ -106,6 +106,7 @@ input, select {
 .note { font-size: 0.85rem; margin: 6px 0 0; }
 .error { color: var(--bad); font-size: 0.9rem; }
 .pos { color: var(--good); }
+.neg { color: var(--bad); }
 .toolbar { margin-bottom: 10px; }
 
 .card {
@@ -139,7 +140,12 @@ ul.plain li:first-child { border-top: 0; }
 .item-edit { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 10px; }
 .item-edit .row { gap: 10px; }
 .select-box { width: 20px; height: 20px; flex-shrink: 0; accent-color: var(--accent); }
+.stats-bar { justify-content: space-between; }
+.stats-bar div { display: flex; flex-direction: column; gap: 2px; }
+.stats-bar .fine { margin: 0; }
+.stats-bar b { font-size: 1.05rem; }
 .bulk-bar { border-color: var(--accent); }
+.pager { margin: 14px 0; }
 .bulk-bar .row { margin-top: 8px; }
 .bulk-bar select { width: auto; flex: 1; }
 

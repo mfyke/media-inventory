@@ -40,7 +40,12 @@ function ItemCard({ item, categories, onChanged, selected, onToggleSelect }) {
 
   async function saveField(key, value) {
     set(key, value);
-    await save({ [key]: value });
+    const patch = { [key]: value };
+    if (key === "status" && value === "sold" && !draft.sold_on) {
+      patch.sold_on = new Date().toISOString().slice(0, 10);
+      set("sold_on", patch.sold_on);
+    }
+    await save(patch);
   }
 
   async function remove() {
@@ -50,6 +55,7 @@ function ItemCard({ item, categories, onChanged, selected, onToggleSelect }) {
   }
 
   const effectivePrice = draft.list_price ?? (draft.channel === "ebay" ? draft.ebay_price : draft.amazon_price);
+  const profit = draft.sold_price != null ? (draft.sold_price - draft.cost) * draft.quantity : null;
 
   return (
     <section className="card item">
@@ -68,7 +74,14 @@ function ItemCard({ item, categories, onChanged, selected, onToggleSelect }) {
             <p className="fine">{item.sku} · {item.media} · qty {item.quantity}</p>
           </div>
         </div>
-        <b className={effectivePrice ? "pos" : "muted"}>{effectivePrice != null ? `$${Number(effectivePrice).toFixed(2)}` : "—"}</b>
+        <div style={{ textAlign: "right" }}>
+          <b className={effectivePrice ? "pos" : "muted"}>{effectivePrice != null ? `$${Number(effectivePrice).toFixed(2)}` : "—"}</b>
+          {profit != null && (
+            <p className={`fine ${profit >= 0 ? "pos" : "neg"}`} style={{ margin: "2px 0 0" }}>
+              {profit >= 0 ? "profit " : "loss "}{profit >= 0 ? "+" : "-"}${Math.abs(profit).toFixed(2)}
+            </p>
+          )}
+        </div>
       </div>
 
       {open && (
@@ -116,6 +129,28 @@ function ItemCard({ item, categories, onChanged, selected, onToggleSelect }) {
                      onBlur={(e) => save({ cost: Number(e.target.value) || 0 })} />
             </label>
           </div>
+          <div className="row">
+            <label className="field">
+              <span>Gross sale / unit ($)</span>
+              <input type="number" step="0.01" min="0" value={draft.sold_gross_price ?? ""}
+                     placeholder="what the buyer paid"
+                     onChange={(e) => set("sold_gross_price", e.target.value)}
+                     onBlur={(e) => save({ sold_gross_price: e.target.value === "" ? null : Number(e.target.value) })} />
+            </label>
+            <label className="field">
+              <span>Net proceeds / unit ($)</span>
+              <input type="number" step="0.01" min="0" value={draft.sold_price ?? ""}
+                     placeholder="after fees & shipping"
+                     onChange={(e) => set("sold_price", e.target.value)}
+                     onBlur={(e) => save({ sold_price: e.target.value === "" ? null : Number(e.target.value) })} />
+            </label>
+          </div>
+          <label className="field">
+            <span>Sold on</span>
+            <input type="date" value={draft.sold_on ?? ""}
+                   onChange={(e) => set("sold_on", e.target.value)}
+                   onBlur={(e) => save({ sold_on: e.target.value || null })} />
+          </label>
           <label className="field">
             <span>Category</span>
             <select value={draft.category_id ?? ""} onChange={(e) => saveField("category_id", e.target.value ? Number(e.target.value) : null)}>
@@ -207,36 +242,48 @@ function BulkBar({ categories, selected, onApplied, onClear }) {
   );
 }
 
+const PAGE_SIZE = 50;
+
 export default function ItemsView({ categories }) {
   const [items, setItems] = useState(null);
+  const [total, setTotal] = useState(0);
+  const [stats, setStats] = useState(null);
   const [status, setStatus] = useState("");
   const [q, setQ] = useState("");
+  const [page, setPage] = useState(1);
   const [error, setError] = useState(null);
   const [selected, setSelected] = useState(new Set());
 
-  async function load() {
+  async function load(targetPage = page) {
     try {
-      const params = {};
+      const params = { page: targetPage, page_size: PAGE_SIZE };
       if (status) params.status = status;
       if (q) params.q = q;
       const data = await listItems(params);
       setItems(data.items);
+      setTotal(data.total);
+      setStats(data.stats);
+      setPage(data.page);
       setSelected(new Set());
     } catch (err) {
       setError(err.message);
     }
   }
 
-  useEffect(() => { load(); }, [status]); // eslint-disable-line react-hooks/exhaustive-deps
+  // status/search changes restart at page 1; page-only changes load that page.
+  useEffect(() => { load(1); }, [status]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const t = setTimeout(() => load(1), 300);
+    return () => clearTimeout(t);
+  }, [q]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function onChanged(updated, removedId) {
     if (removedId != null) {
-      setItems((list) => list.filter((i) => i.id !== removedId));
-      setSelected((s) => { const next = new Set(s); next.delete(removedId); return next; });
+      load(page); // deleting changes total/pagination, so re-fetch rather than patch locally
     } else if (updated) {
       setItems((list) => list.map((i) => (i.id === updated.id ? { ...i, ...updated } : i)));
     } else {
-      load();
+      load(page);
     }
   }
 
@@ -254,8 +301,17 @@ export default function ItemsView({ categories }) {
     setSelected(new Set());
   }
 
+  const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
+
   return (
     <div className="items">
+      {stats && total > 0 && (
+        <div className="card stats-bar row">
+          <div><span className="fine">Invested</span><b>${stats.invested.toFixed(2)}</b></div>
+          <div><span className="fine">Realized profit</span><b className={stats.realized_profit >= 0 ? "pos" : "neg"}>${stats.realized_profit.toFixed(2)}</b></div>
+          <div><span className="fine">Sold</span><b>{stats.sold_count} / {total}</b></div>
+        </div>
+      )}
       <div className="row toolbar">
         <select value={status} onChange={(e) => setStatus(e.target.value)}>
           <option value="">All statuses</option>
@@ -264,9 +320,7 @@ export default function ItemsView({ categories }) {
           <option value="shipped">Shipped</option>
           <option value="sold">Sold</option>
         </select>
-        <form onSubmit={(e) => { e.preventDefault(); load(); }} style={{ flex: 1 }}>
-          <input placeholder="Search title, SKU, code…" value={q} onChange={(e) => setQ(e.target.value)} />
-        </form>
+        <input placeholder="Search title, SKU, code…" value={q} onChange={(e) => setQ(e.target.value)} style={{ flex: 1 }} />
       </div>
       {selected.size > 0 && (
         <BulkBar categories={categories} selected={selected} onApplied={onBulkApplied} onClear={() => setSelected(new Set())} />
@@ -283,6 +337,13 @@ export default function ItemsView({ categories }) {
             selected={selected.has(item.id)} onToggleSelect={toggleSelect}
           />
         ))
+      )}
+      {pageCount > 1 && (
+        <div className="row between pager">
+          <button className="ghost small" disabled={page <= 1} onClick={() => load(page - 1)}>← Prev</button>
+          <span className="fine">Page {page} of {pageCount} · {total} items</span>
+          <button className="ghost small" disabled={page >= pageCount} onClick={() => load(page + 1)}>Next →</button>
+        </div>
       )}
     </div>
   );
