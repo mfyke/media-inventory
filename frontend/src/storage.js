@@ -23,3 +23,7 @@ export const STATUSES = ["sourced", "listed", "shipped", "sold"];
 export const CONDITION_LABEL = {
   new: "New", like_new: "Like New", very_good: "Very Good", good: "Good", acceptable: "Acceptable",
 };
+
+export const MEDIA_ICON = {
+  book: "📖", dvd: "📀", music: "🎵", game: "🎮", other: "📦",
+};

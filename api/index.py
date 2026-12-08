@@ -25,7 +25,7 @@ def _load_dotenv() -> None:
 _load_dotenv()
 
 import sqlalchemy as sa  # noqa: E402
-from fastapi import FastAPI, HTTPException, Query, Request, Response, UploadFile, File  # noqa: E402
+from fastapi import FastAPI, HTTPException, Query, Request, Response  # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
 from fastapi.responses import JSONResponse, PlainTextResponse, Response as RawResponse  # noqa: E402
 from pydantic import BaseModel  # noqa: E402
@@ -483,36 +483,9 @@ async def bulk_update_items(body: BulkPatchIn, request: Request):
 
 
 # --- photos ----------------------------------------------------------------
-
-import secrets  # noqa: E402
-
-MAX_PHOTO_SIZE = 8 * 1024 * 1024
-
-
-@app.post("/api/items/{item_id}/photos")
-async def upload_photo(item_id: int, request: Request, file: UploadFile = File(...)):
-    me = current_user(request)
-    data = await file.read()
-    if len(data) > MAX_PHOTO_SIZE:
-        raise HTTPException(413, "Photo is too large (max 8MB).")
-    with db.engine().begin() as conn:
-        item = conn.execute(
-            db.items.select().where(db.items.c.id == item_id, db.items.c.user_id == me["id"])
-        ).mappings().first()
-        if not item:
-            raise HTTPException(404, "Item not found.")
-        count = conn.execute(
-            db.photos.select().where(db.photos.c.item_id == item_id)
-        ).mappings().all()
-        result = conn.execute(db.photos.insert().values(
-            user_id=me["id"], item_id=item_id, key=secrets.token_urlsafe(18),
-            content_type=file.content_type or "image/jpeg", data=data, size=len(data),
-            position=len(count),
-        ))
-        pid = result.inserted_primary_key[0]
-        row = conn.execute(db.photos.select().where(db.photos.c.id == pid)).mappings().first()
-    return {"id": row["id"], "key": row["key"]}
-
+# Upload is intentionally not offered: storing uploaded images in Postgres eats into
+# storage fast. GET/DELETE stay in case any photos already exist from testing, so they
+# can still be served or cleared out — nothing can add a new one.
 
 @app.delete("/api/photos/{photo_id}")
 async def delete_photo(photo_id: int, request: Request):

@@ -48,11 +48,6 @@ export const updateItem = (id, patch) => request(`/api/items/${id}`, { method: "
 export const deleteItem = (id) => request(`/api/items/${id}`, { method: "DELETE" });
 export const bulkUpdateItems = (ids, patch) => request("/api/items/bulk", { method: "POST", json: { ids, patch } });
 
-export async function uploadPhoto(itemId, file) {
-  const form = new FormData();
-  form.append("file", file);
-  return request(`/api/items/${itemId}/photos`, { method: "POST", body: form });
-}
 export const deletePhoto = (id) => request(`/api/photos/${id}`, { method: "DELETE" });
 
 export async function exportCsvUrl(channel, { status, ids } = {}) {

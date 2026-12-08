@@ -134,11 +134,16 @@ ul.plain li:first-child { border-top: 0; }
 /* items */
 .item .row.between { cursor: pointer; }
 .item h3 { font-size: 0.95rem; }
-.thumb { display: block; width: 48px; height: 64px; flex-shrink: 0; }
-.thumb img, .noimg {
-  width: 48px; height: 64px; object-fit: cover; border-radius: 6px; background: #fff;
+.thumb {
+  display: block; width: 48px; height: 64px; flex-shrink: 0;
+  object-fit: cover; border-radius: 6px; background: #fff;
 }
-.noimg.sm { display: grid; place-items: center; background: var(--panel-2); color: var(--muted); font-size: 1.1rem; }
+.thumb.noimg { display: grid; place-items: center; font-size: 1.4rem; background: var(--panel-2); }
+.thumb.media-book { background: #3b2e1a; }
+.thumb.media-dvd { background: #1a2e3b; }
+.thumb.media-music { background: #2e1a3b; }
+.thumb.media-game { background: #1a3b26; }
+.thumb.media-other { background: var(--panel-2); }
 .item-edit { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 10px; }
 .item-edit .row { gap: 10px; }
 .select-box { width: 20px; height: 20px; flex-shrink: 0; accent-color: var(--accent); }

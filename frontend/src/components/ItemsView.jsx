@@ -1,29 +1,14 @@
 import { useEffect, useState } from "react";
-import { bulkUpdateItems, deleteItem, listItems, updateItem, uploadPhoto } from "../api.js";
-import { CHANNELS, CONDITION_LABEL, CONDITIONS, STATUSES } from "../storage.js";
+import { bulkUpdateItems, deleteItem, listItems, updateItem } from "../api.js";
+import { CHANNELS, CONDITION_LABEL, CONDITIONS, MEDIA_ICON, STATUSES } from "../storage.js";
 
-function Thumb({ item, onChanged }) {
-  const [busy, setBusy] = useState(false);
-  const src = item.photo_key ? `/api/photos/${item.photo_key}` : item.image_url;
-
-  async function pick(e) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setBusy(true);
-    try {
-      await uploadPhoto(item.id, file);
-      onChanged();
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <label className="thumb">
-      {src ? <img src={src} alt="" /> : <div className="noimg sm">{item.media[0].toUpperCase()}</div>}
-      <input type="file" accept="image/*" capture="environment" hidden onChange={pick} disabled={busy} />
-    </label>
-  );
+// No photo upload: storing uploaded images would eat into the Postgres plan's storage.
+// A hotlinked image_url (e.g. Amazon's own product image, captured via the pricing app)
+// costs nothing to show since we never store those bytes ourselves — only a genre icon
+// is used as the fallback instead of accepting uploads.
+function Thumb({ item }) {
+  if (item.image_url) return <img className="thumb" src={item.image_url} alt="" />;
+  return <div className={`thumb noimg media-${item.media}`}>{MEDIA_ICON[item.media] || MEDIA_ICON.other}</div>;
 }
 
 function ItemCard({ item, categories, onChanged, selected, onToggleSelect }) {
@@ -68,7 +53,7 @@ function ItemCard({ item, categories, onChanged, selected, onToggleSelect }) {
             onClick={(e) => e.stopPropagation()}
             onChange={() => onToggleSelect(item.id)}
           />
-          <Thumb item={item} onChanged={() => onChanged()} />
+          <Thumb item={item} />
           <div>
             <h3>{item.title}</h3>
             <p className="fine">{item.sku} · {item.media} · qty {item.quantity}</p>
