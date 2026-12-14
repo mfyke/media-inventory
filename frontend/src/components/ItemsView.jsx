@@ -34,8 +34,8 @@ function ItemCard({ item, categories, onChanged, selected, onToggleSelect, defau
   }
 
   // Shipping cost mainly matters for eBay (Amazon FBA items get priced via list_price
-  // directly). Switching to eBay seeds the env-var default, but only if nothing's been
-  // entered yet — never overwrite a shipping cost the user already set.
+  // directly). Switching to eBay persists the Settings default onto the item, but only
+  // if nothing's been entered yet — never overwrite a shipping cost the user already set.
   async function changeChannel(channel) {
     set("channel", channel);
     const patch = { channel };
@@ -53,7 +53,11 @@ function ItemCard({ item, categories, onChanged, selected, onToggleSelect, defau
   }
 
   const effectivePrice = draft.list_price ?? (draft.channel === "ebay" ? draft.ebay_price : draft.amazon_price);
-  const estNet = effectivePrice != null ? effectivePrice - (draft.shipping_cost || 0) : null;
+  // Falls back to the Settings default live for items whose shipping_cost was never
+  // explicitly saved (e.g. was already "ebay" before a default existed, so the
+  // channel-change prefill below never had a chance to fire for it).
+  const effectiveShippingCost = draft.shipping_cost ?? (draft.channel === "ebay" ? defaultShippingCost : 0);
+  const estNet = effectivePrice != null ? effectivePrice - effectiveShippingCost : null;
   const profit = draft.sold_price != null ? (draft.sold_price - draft.cost) * draft.quantity : null;
 
   return (
@@ -75,7 +79,7 @@ function ItemCard({ item, categories, onChanged, selected, onToggleSelect, defau
         </div>
         <div style={{ textAlign: "right" }}>
           <b className={effectivePrice ? "pos" : "muted"}>{effectivePrice != null ? `$${Number(effectivePrice).toFixed(2)}` : "—"}</b>
-          {estNet != null && draft.shipping_cost > 0 && (
+          {estNet != null && effectiveShippingCost > 0 && (
             <p className="fine muted" style={{ margin: "2px 0 0" }}>
               net of shipping ${estNet.toFixed(2)}
             </p>
@@ -136,10 +140,14 @@ function ItemCard({ item, categories, onChanged, selected, onToggleSelect, defau
           <div className="row">
             <label className="field">
               <span>Shipping cost ($)</span>
-              <input type="number" step="0.01" min="0" value={draft.shipping_cost ?? 0}
-                     placeholder="what it costs you to ship it out"
+              <input type="number" step="0.01" min="0" value={draft.shipping_cost ?? ""}
+                     placeholder={
+                       draft.channel === "ebay" && defaultShippingCost
+                         ? `default $${defaultShippingCost.toFixed(2)}`
+                         : "what it costs you to ship it out"
+                     }
                      onChange={(e) => set("shipping_cost", e.target.value)}
-                     onBlur={(e) => save({ shipping_cost: Number(e.target.value) || 0 })} />
+                     onBlur={(e) => save({ shipping_cost: e.target.value === "" ? null : Number(e.target.value) || 0 })} />
             </label>
             <label className="field">
               <span>Est. listing price − shipping ($)</span>
