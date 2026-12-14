@@ -18,6 +18,7 @@ from sqlalchemy.pool import NullPool
 # idempotent ALTER TABLE here instead of a real migration tool.
 NEW_COLUMNS = [
     ("items", "sold_gross_price", "DOUBLE PRECISION", "REAL"),
+    ("items", "shipping_cost", "DOUBLE PRECISION", "REAL"),
 ]
 
 metadata = MetaData()
@@ -70,6 +71,7 @@ items = Table(
     Column("amazon_price", Float),       # price the Amazon fee estimate was made at
     Column("amazon_fee_fixed", Float),   # Amazon fees minus the 15% referral (FBA + closing fee)
     Column("ebay_price", Float),
+    Column("shipping_cost", Float, nullable=False, default=0),  # what you expect to pay to ship it out
     Column("status", String(10), nullable=False, default="sourced"),  # sourced listed shipped sold
     Column("sold_price", Float),        # net proceeds per unit, after fees & shipping
     Column("sold_gross_price", Float),  # what the buyer paid per unit, before fees — informational only

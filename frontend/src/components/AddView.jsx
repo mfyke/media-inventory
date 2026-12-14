@@ -5,7 +5,7 @@ import { CHANNELS, CONDITION_LABEL, CONDITIONS, MEDIA_TYPES } from "../storage.j
 
 const EMPTY = {
   title: "", code: "", media: "other", condition: "good", quantity: 1,
-  cost: "", source: "", channel: "amazon", list_price: "", notes: "",
+  cost: "", source: "", channel: "amazon", list_price: "", shipping_cost: "", notes: "",
 };
 
 export default function AddView({ onAdded }) {
@@ -27,6 +27,7 @@ export default function AddView({ onAdded }) {
         quantity: Number(form.quantity) || 1,
         cost: Number(form.cost) || 0,
         list_price: form.list_price === "" ? null : Number(form.list_price),
+        shipping_cost: Number(form.shipping_cost) || 0,
         code: form.code || null,
         source: form.source || null,
         notes: form.notes || null,
@@ -91,6 +92,10 @@ export default function AddView({ onAdded }) {
           <label className="field">
             <span>List price override ($)</span>
             <input type="number" step="0.01" min="0" value={form.list_price} onChange={(e) => set("list_price", e.target.value)} placeholder="leave blank to use suggested price" />
+          </label>
+          <label className="field">
+            <span>Shipping cost ($)</span>
+            <input type="number" step="0.01" min="0" value={form.shipping_cost} onChange={(e) => set("shipping_cost", e.target.value)} placeholder="what it costs you to ship it out" />
           </label>
           <label className="field">
             <span>Source</span>

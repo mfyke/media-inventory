@@ -40,6 +40,7 @@ function ItemCard({ item, categories, onChanged, selected, onToggleSelect }) {
   }
 
   const effectivePrice = draft.list_price ?? (draft.channel === "ebay" ? draft.ebay_price : draft.amazon_price);
+  const estNet = effectivePrice != null ? effectivePrice - (draft.shipping_cost || 0) : null;
   const profit = draft.sold_price != null ? (draft.sold_price - draft.cost) * draft.quantity : null;
 
   return (
@@ -61,6 +62,11 @@ function ItemCard({ item, categories, onChanged, selected, onToggleSelect }) {
         </div>
         <div style={{ textAlign: "right" }}>
           <b className={effectivePrice ? "pos" : "muted"}>{effectivePrice != null ? `$${Number(effectivePrice).toFixed(2)}` : "—"}</b>
+          {estNet != null && draft.shipping_cost > 0 && (
+            <p className="fine muted" style={{ margin: "2px 0 0" }}>
+              net of shipping ${estNet.toFixed(2)}
+            </p>
+          )}
           {profit != null && (
             <p className={`fine ${profit >= 0 ? "pos" : "neg"}`} style={{ margin: "2px 0 0" }}>
               {profit >= 0 ? "profit " : "loss "}{profit >= 0 ? "+" : "-"}${Math.abs(profit).toFixed(2)}
@@ -112,6 +118,19 @@ function ItemCard({ item, categories, onChanged, selected, onToggleSelect }) {
               <input type="number" step="0.01" min="0" value={draft.cost ?? 0}
                      onChange={(e) => set("cost", e.target.value)}
                      onBlur={(e) => save({ cost: Number(e.target.value) || 0 })} />
+            </label>
+          </div>
+          <div className="row">
+            <label className="field">
+              <span>Shipping cost ($)</span>
+              <input type="number" step="0.01" min="0" value={draft.shipping_cost ?? 0}
+                     placeholder="what it costs you to ship it out"
+                     onChange={(e) => set("shipping_cost", e.target.value)}
+                     onBlur={(e) => save({ shipping_cost: Number(e.target.value) || 0 })} />
+            </label>
+            <label className="field">
+              <span>Est. listing price − shipping ($)</span>
+              <input type="text" readOnly value={estNet != null ? estNet.toFixed(2) : "—"} />
             </label>
           </div>
           <div className="row">

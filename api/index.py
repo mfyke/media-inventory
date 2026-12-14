@@ -263,6 +263,7 @@ class ItemIn(BaseModel):
     amazon_price: Optional[float] = None
     amazon_fee_fixed: Optional[float] = None
     ebay_price: Optional[float] = None
+    shipping_cost: float = 0
     status: str = "sourced"
     sold_price: Optional[float] = None
     sold_gross_price: Optional[float] = None
@@ -289,6 +290,7 @@ class ItemPatch(BaseModel):
     amazon_price: Optional[float] = None
     amazon_fee_fixed: Optional[float] = None
     ebay_price: Optional[float] = None
+    shipping_cost: Optional[float] = None
     status: Optional[str] = None
     sold_price: Optional[float] = None
     sold_gross_price: Optional[float] = None
