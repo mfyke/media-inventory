@@ -12,13 +12,14 @@ const EXPORT_FIELDS = [
   ["ebay_shipping_profile", "eBay shipping profile name", ""],
 ];
 
-export default function SettingsView({ categories, onCategoriesChanged, onLogout }) {
+export default function SettingsView({ categories, onCategoriesChanged, onLogout, onShippingDefaultChanged }) {
   const [acc, setAcc] = useState(null);
   const [newCategory, setNewCategory] = useState("");
   const [apiKey, setApiKey] = useState(null);
   const [busy, setBusy] = useState(false);
   const [exportDefaults, setExportDefaults] = useState(null);
   const [savedDefaults, setSavedDefaults] = useState(false);
+  const [savedShipping, setSavedShipping] = useState(false);
 
   useEffect(() => { account().then(setAcc).catch(() => {}); }, []);
   useEffect(() => { getExportDefaults().then(setExportDefaults).catch(() => setExportDefaults({})); }, []);
@@ -29,6 +30,15 @@ export default function SettingsView({ categories, onCategoriesChanged, onLogout
     setExportDefaults(saved);
     setSavedDefaults(true);
     setTimeout(() => setSavedDefaults(false), 1500);
+  }
+
+  async function saveShippingDefault(e) {
+    e.preventDefault();
+    const saved = await updateExportDefaults({ default_shipping_cost: Number(exportDefaults.default_shipping_cost) || 0 });
+    setExportDefaults(saved);
+    setSavedShipping(true);
+    onShippingDefaultChanged?.();
+    setTimeout(() => setSavedShipping(false), 1500);
   }
 
   async function addCategory(e) {
@@ -80,6 +90,29 @@ export default function SettingsView({ categories, onCategoriesChanged, onLogout
         <button className="ghost small" onClick={regen} disabled={busy}>
           {acc?.has_api_key ? "Regenerate key" : "Generate key"}
         </button>
+      </section>
+
+      <section className="card">
+        <h3>Shipping</h3>
+        <p className="fine">
+          Pre-fills the Shipping cost field when an item's channel is set to eBay (Amazon FBA
+          items are priced via list price directly, so this is mainly an eBay thing). Still
+          editable per item.
+        </p>
+        {exportDefaults && (
+          <form onSubmit={saveShippingDefault}>
+            <label className="field">
+              <span>Default shipping cost for eBay ($)</span>
+              <input
+                type="number" step="0.01" min="0"
+                value={exportDefaults.default_shipping_cost ?? ""}
+                placeholder="e.g. 4.50"
+                onChange={(e) => setExportDefaults((d) => ({ ...d, default_shipping_cost: e.target.value }))}
+              />
+            </label>
+            <button className="ghost small">{savedShipping ? "Saved ✓" : "Save"}</button>
+          </form>
+        )}
       </section>
 
       <section className="card">

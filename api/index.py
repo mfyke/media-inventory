@@ -119,15 +119,7 @@ async def session(request: Request):
         "user": user,
         "needs_setup": not any_users,
         "misconfigured": auth.misconfigured(),
-        "default_shipping_cost": default_shipping_cost(),
     }
-
-
-def default_shipping_cost() -> float:
-    try:
-        return float(os.getenv("DEFAULT_SHIPPING_COST", "0") or 0)
-    except ValueError:
-        return 0.0
 
 
 class LoginIn(BaseModel):

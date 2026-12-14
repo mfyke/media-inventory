@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { listCategories, logout, session, setUnauthorizedHandler } from "./api.js";
+import { getExportDefaults, listCategories, logout, session, setUnauthorizedHandler } from "./api.js";
 import Login from "./components/Login.jsx";
 import AddView from "./components/AddView.jsx";
 import ItemsView from "./components/ItemsView.jsx";
@@ -23,10 +23,7 @@ export default function App() {
   useEffect(() => {
     setUnauthorizedHandler(() => setAuth((a) => ({ ...a, authenticated: false })));
     session()
-      .then((s) => {
-        setAuth({ authenticated: s.authenticated, needsSetup: s.needs_setup, misconfigured: s.misconfigured });
-        setDefaultShippingCost(s.default_shipping_cost || 0);
-      })
+      .then((s) => setAuth({ authenticated: s.authenticated, needsSetup: s.needs_setup, misconfigured: s.misconfigured }))
       .catch(() => setAuth({ authenticated: false, needsSetup: false, misconfigured: false }));
   }, []);
 
@@ -34,9 +31,18 @@ export default function App() {
     listCategories().then((d) => setCategories(d.categories)).catch(() => {});
   }, []);
 
+  const loadShippingDefault = useCallback(() => {
+    getExportDefaults()
+      .then((s) => setDefaultShippingCost(Number(s.default_shipping_cost) || 0))
+      .catch(() => {});
+  }, []);
+
   useEffect(() => {
-    if (auth?.authenticated) loadCategories();
-  }, [auth?.authenticated, loadCategories]);
+    if (auth?.authenticated) {
+      loadCategories();
+      loadShippingDefault();
+    }
+  }, [auth?.authenticated, loadCategories, loadShippingDefault]);
 
   if (!auth) return <div className="loading"><div className="spinner" /></div>;
   if (!auth.authenticated) {
@@ -71,7 +77,10 @@ export default function App() {
         ) : tab === "export" ? (
           <ExportView />
         ) : (
-          <SettingsView categories={categories} onCategoriesChanged={loadCategories} onLogout={doLogout} />
+          <SettingsView
+            categories={categories} onCategoriesChanged={loadCategories} onLogout={doLogout}
+            onShippingDefaultChanged={loadShippingDefault}
+          />
         )}
       </main>
 
