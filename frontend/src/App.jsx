@@ -18,11 +18,15 @@ export default function App() {
   const [auth, setAuth] = useState(null); // { authenticated, needsSetup, misconfigured }
   const [categories, setCategories] = useState([]);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [defaultShippingCost, setDefaultShippingCost] = useState(0);
 
   useEffect(() => {
     setUnauthorizedHandler(() => setAuth((a) => ({ ...a, authenticated: false })));
     session()
-      .then((s) => setAuth({ authenticated: s.authenticated, needsSetup: s.needs_setup, misconfigured: s.misconfigured }))
+      .then((s) => {
+        setAuth({ authenticated: s.authenticated, needsSetup: s.needs_setup, misconfigured: s.misconfigured });
+        setDefaultShippingCost(s.default_shipping_cost || 0);
+      })
       .catch(() => setAuth({ authenticated: false, needsSetup: false, misconfigured: false }));
   }, []);
 
@@ -58,9 +62,12 @@ export default function App() {
 
       <main>
         {tab === "items" ? (
-          <ItemsView key={refreshKey} categories={categories} />
+          <ItemsView key={refreshKey} categories={categories} defaultShippingCost={defaultShippingCost} />
         ) : tab === "add" ? (
-          <AddView onAdded={() => { setTab("items"); setRefreshKey((k) => k + 1); }} />
+          <AddView
+            defaultShippingCost={defaultShippingCost}
+            onAdded={() => { setTab("items"); setRefreshKey((k) => k + 1); }}
+          />
         ) : tab === "export" ? (
           <ExportView />
         ) : (

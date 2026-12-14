@@ -11,7 +11,7 @@ function Thumb({ item }) {
   return <div className={`thumb noimg media-${item.media}`}>{MEDIA_ICON[item.media] || MEDIA_ICON.other}</div>;
 }
 
-function ItemCard({ item, categories, onChanged, selected, onToggleSelect }) {
+function ItemCard({ item, categories, onChanged, selected, onToggleSelect, defaultShippingCost }) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(item);
   useEffect(() => setDraft(item), [item]);
@@ -29,6 +29,19 @@ function ItemCard({ item, categories, onChanged, selected, onToggleSelect }) {
     if (key === "status" && value === "sold" && !draft.sold_on) {
       patch.sold_on = new Date().toISOString().slice(0, 10);
       set("sold_on", patch.sold_on);
+    }
+    await save(patch);
+  }
+
+  // Shipping cost mainly matters for eBay (Amazon FBA items get priced via list_price
+  // directly). Switching to eBay seeds the env-var default, but only if nothing's been
+  // entered yet — never overwrite a shipping cost the user already set.
+  async function changeChannel(channel) {
+    set("channel", channel);
+    const patch = { channel };
+    if (channel === "ebay" && !draft.shipping_cost && defaultShippingCost) {
+      patch.shipping_cost = defaultShippingCost;
+      set("shipping_cost", defaultShippingCost);
     }
     await save(patch);
   }
@@ -86,7 +99,7 @@ function ItemCard({ item, categories, onChanged, selected, onToggleSelect }) {
             </label>
             <label className="field">
               <span>Channel</span>
-              <select value={draft.channel} onChange={(e) => saveField("channel", e.target.value)}>
+              <select value={draft.channel} onChange={(e) => changeChannel(e.target.value)}>
                 {CHANNELS.map((c) => <option key={c} value={c}>{c}</option>)}
               </select>
             </label>
@@ -248,7 +261,7 @@ function BulkBar({ categories, selected, onApplied, onClear }) {
 
 const PAGE_SIZE = 50;
 
-export default function ItemsView({ categories }) {
+export default function ItemsView({ categories, defaultShippingCost = 0 }) {
   const [items, setItems] = useState(null);
   const [total, setTotal] = useState(0);
   const [stats, setStats] = useState(null);
@@ -339,6 +352,7 @@ export default function ItemsView({ categories }) {
           <ItemCard
             key={item.id} item={item} categories={categories} onChanged={onChanged}
             selected={selected.has(item.id)} onToggleSelect={toggleSelect}
+            defaultShippingCost={defaultShippingCost}
           />
         ))
       )}

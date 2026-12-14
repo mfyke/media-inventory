@@ -8,13 +8,29 @@ const EMPTY = {
   cost: "", source: "", channel: "amazon", list_price: "", shipping_cost: "", notes: "",
 };
 
-export default function AddView({ onAdded }) {
+export default function AddView({ onAdded, defaultShippingCost = 0 }) {
   const [scanning, setScanning] = useState(false);
   const [form, setForm] = useState(EMPTY);
+  const [shippingTouched, setShippingTouched] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
 
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
+
+  // Shipping cost mainly matters for eBay (Amazon FBA items get priced via list_price
+  // directly), so the env-var default only kicks in there, and only until the user types
+  // their own value — picking a channel never clobbers a value they've already set.
+  function setChannel(channel) {
+    set("channel", channel);
+    if (!shippingTouched) {
+      set("shipping_cost", channel === "ebay" && defaultShippingCost ? String(defaultShippingCost) : "");
+    }
+  }
+
+  function setShippingCost(value) {
+    setShippingTouched(true);
+    set("shipping_cost", value);
+  }
 
   async function submit(e) {
     e.preventDefault();
@@ -33,6 +49,7 @@ export default function AddView({ onAdded }) {
         notes: form.notes || null,
       });
       setForm(EMPTY);
+      setShippingTouched(false);
       onAdded(item);
     } catch (err) {
       setError(err.message);
@@ -85,7 +102,7 @@ export default function AddView({ onAdded }) {
           </div>
           <label className="field">
             <span>Channel</span>
-            <select value={form.channel} onChange={(e) => set("channel", e.target.value)}>
+            <select value={form.channel} onChange={(e) => setChannel(e.target.value)}>
               {CHANNELS.map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
           </label>
@@ -95,7 +112,11 @@ export default function AddView({ onAdded }) {
           </label>
           <label className="field">
             <span>Shipping cost ($)</span>
-            <input type="number" step="0.01" min="0" value={form.shipping_cost} onChange={(e) => set("shipping_cost", e.target.value)} placeholder="what it costs you to ship it out" />
+            <input
+              type="number" step="0.01" min="0" value={form.shipping_cost}
+              onChange={(e) => setShippingCost(e.target.value)}
+              placeholder={form.channel === "ebay" && defaultShippingCost ? `default $${defaultShippingCost.toFixed(2)}` : "what it costs you to ship it out"}
+            />
           </label>
           <label className="field">
             <span>Source</span>
