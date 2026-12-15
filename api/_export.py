@@ -157,7 +157,11 @@ def amazon_listing_loader_xlsm(items: list[dict], defaults: Optional[dict] = Non
             continue
 
         ws.cell(row=row, column=cols["sku"], value=item["sku"][:40])
-        ws.cell(row=row, column=cols["listing_action"], value="(Default) Create or Edit")
+        # The template's own example row shows "(Default) Create or Edit", but that's an
+        # annotation on which dropdown option is the default, not a literal valid value —
+        # the Dropdown Lists sheet gives only "Create or Edit" / "Delete". Amazon rejected
+        # every row with error 90057 (::record_action unrecognized) until this was fixed.
+        ws.cell(row=row, column=cols["listing_action"], value="Create or Edit")
         if id_type:
             ws.cell(row=row, column=cols["id_type"], value=id_type)
             ws.cell(row=row, column=cols["id_value"], value=id_value)
