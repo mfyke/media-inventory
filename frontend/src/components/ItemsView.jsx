@@ -274,6 +274,7 @@ export default function ItemsView({ categories, defaultShippingCost = 0 }) {
   const [total, setTotal] = useState(0);
   const [stats, setStats] = useState(null);
   const [status, setStatus] = useState("");
+  const [channel, setChannel] = useState("");
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
   const [error, setError] = useState(null);
@@ -283,6 +284,7 @@ export default function ItemsView({ categories, defaultShippingCost = 0 }) {
     try {
       const params = { page: targetPage, page_size: PAGE_SIZE };
       if (status) params.status = status;
+      if (channel) params.channel = channel;
       if (q) params.q = q;
       const data = await listItems(params);
       setItems(data.items);
@@ -295,8 +297,8 @@ export default function ItemsView({ categories, defaultShippingCost = 0 }) {
     }
   }
 
-  // status/search changes restart at page 1; page-only changes load that page.
-  useEffect(() => { load(1); }, [status]); // eslint-disable-line react-hooks/exhaustive-deps
+  // status/channel/search changes restart at page 1; page-only changes load that page.
+  useEffect(() => { load(1); }, [status, channel]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const t = setTimeout(() => load(1), 300);
     return () => clearTimeout(t);
@@ -344,6 +346,10 @@ export default function ItemsView({ categories, defaultShippingCost = 0 }) {
           <option value="listed">Listed</option>
           <option value="shipped">Shipped</option>
           <option value="sold">Sold</option>
+        </select>
+        <select value={channel} onChange={(e) => setChannel(e.target.value)}>
+          <option value="">All channels</option>
+          {CHANNELS.map((c) => <option key={c} value={c}>{c}</option>)}
         </select>
         <input placeholder="Search title, SKU, code…" value={q} onChange={(e) => setQ(e.target.value)} />
       </div>

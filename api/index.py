@@ -381,14 +381,28 @@ async def list_items(
     }
 
 
+def _sku_taken(conn, user_id: int, sku: str, exclude_id: Optional[int] = None) -> bool:
+    cond = [db.items.c.user_id == user_id, db.items.c.sku == sku]
+    if exclude_id is not None:
+        cond.append(db.items.c.id != exclude_id)
+    return conn.execute(sa.select(db.items.c.id).where(*cond).limit(1)).first() is not None
+
+
 @app.post("/api/items")
 async def create_item(body: ItemIn, request: Request):
     me = current_user(request)
     _validate(body.media, body.condition, body.channel, body.status)
     values = body.dict()
-    values["sku"] = values["sku"] or _new_sku()
-    values["user_id"] = me["id"]
     with db.engine().begin() as conn:
+        # SKUs must be unique per user: a future Amazon push keys listings off this value,
+        # so two items silently sharing one would make them fight over the same listing.
+        sku = values["sku"] or _new_sku()
+        while _sku_taken(conn, me["id"], sku):
+            if values["sku"]:
+                raise HTTPException(409, f"SKU '{sku}' is already in use.")
+            sku = _new_sku()
+        values["sku"] = sku
+        values["user_id"] = me["id"]
         result = conn.execute(db.items.insert().values(**values))
         iid = result.inserted_primary_key[0]
         row = conn.execute(db.items.select().where(db.items.c.id == iid)).mappings().first()
@@ -431,6 +445,10 @@ async def update_item(item_id: int, body: ItemPatch, request: Request):
             values.get("channel", current["channel"]), values.get("status", current["status"]),
         )
     with db.engine().begin() as conn:
+        if "sku" in values and not values["sku"]:
+            raise HTTPException(400, "SKU can't be blank.")
+        if "sku" in values and _sku_taken(conn, me["id"], values["sku"], exclude_id=item_id):
+            raise HTTPException(409, f"SKU '{values['sku']}' is already in use.")
         result = conn.execute(
             db.items.update()
             .where(db.items.c.id == item_id, db.items.c.user_id == me["id"])
