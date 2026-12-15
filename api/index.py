@@ -8,6 +8,7 @@ import sys
 from datetime import date
 from pathlib import Path
 from typing import List, Optional
+from urllib.parse import quote
 
 sys.path.insert(0, os.path.dirname(__file__))
 
@@ -641,4 +642,34 @@ async def export_csv(
     return PlainTextResponse(
         body, media_type="text/csv",
         headers={"Content-Disposition": f'attachment; filename="{channel}-listings.csv"'},
+    )
+
+
+@app.get("/api/export/amazon-listing-loader.xlsm")
+async def export_amazon_listing_loader(
+    request: Request,
+    status: Optional[str] = None,
+    ids: Optional[str] = None,
+):
+    me = current_user(request)
+    stmt = db.items.select().where(db.items.c.user_id == me["id"], db.items.c.channel == "amazon")
+    if status:
+        stmt = stmt.where(db.items.c.status == status)
+    if ids:
+        id_list = [int(i) for i in ids.split(",") if i.strip().isdigit()]
+        stmt = stmt.where(db.items.c.id.in_(id_list))
+    with db.engine().begin() as conn:
+        rows = conn.execute(stmt).mappings().all()
+        items = [_row(r) for r in rows]
+
+    defaults = _load_settings(me)
+    body, warnings = _export.amazon_listing_loader_xlsm(items, defaults)
+    headers = {"Content-Disposition": 'attachment; filename="amazon-listing-loader.xlsm"'}
+    if warnings:
+        headers["X-Skipped-Count"] = str(len(warnings))
+        headers["X-Skipped-Detail"] = quote("; ".join(warnings))
+    return RawResponse(
+        content=body,
+        media_type="application/vnd.ms-excel.sheet.macroEnabled.12",
+        headers=headers,
     )
