@@ -55,6 +55,12 @@ export async function exportCsvUrl(channel, { status, ids } = {}) {
   return `/api/export.csv?${qs}`;
 }
 
+function timestampForFilename() {
+  const d = new Date();
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+}
+
 // Downloads the file directly (rather than returning a plain href) so the skipped-items
 // warning headers can be read before the browser saves it.
 export async function downloadAmazonListingLoader({ status, ids } = {}) {
@@ -70,7 +76,7 @@ export async function downloadAmazonListingLoader({ status, ids } = {}) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = "amazon-listing-loader.xlsm";
+  a.download = `amazon-listing-loader-${timestampForFilename()}.xlsm`;
   a.click();
   URL.revokeObjectURL(url);
   return { skippedCount: Number(res.headers.get("X-Skipped-Count")) || 0, skippedDetail: warnings ? decodeURIComponent(warnings) : null };

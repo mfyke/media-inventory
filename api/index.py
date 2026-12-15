@@ -5,7 +5,7 @@
 import json
 import os
 import sys
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 from typing import List, Optional
 from urllib.parse import quote
@@ -664,7 +664,8 @@ async def export_amazon_listing_loader(
 
     defaults = _load_settings(me)
     body, warnings = _export.amazon_listing_loader_xlsm(items, defaults)
-    headers = {"Content-Disposition": 'attachment; filename="amazon-listing-loader.xlsm"'}
+    stamp = datetime.now().strftime("%Y-%m-%d_%H%M%S")
+    headers = {"Content-Disposition": f'attachment; filename="amazon-listing-loader-{stamp}.xlsm"'}
     if warnings:
         headers["X-Skipped-Count"] = str(len(warnings))
         headers["X-Skipped-Detail"] = quote("; ".join(warnings))
