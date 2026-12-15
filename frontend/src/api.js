@@ -47,6 +47,7 @@ export const createItem = (item) => request("/api/items", { method: "POST", json
 export const updateItem = (id, patch) => request(`/api/items/${id}`, { method: "PATCH", json: patch });
 export const deleteItem = (id) => request(`/api/items/${id}`, { method: "DELETE" });
 export const bulkUpdateItems = (ids, patch) => request("/api/items/bulk", { method: "POST", json: { ids, patch } });
+export const pushToAmazon = (ids) => request("/api/items/push-to-amazon", { method: "POST", json: { ids } });
 
 export const deletePhoto = (id) => request(`/api/photos/${id}`, { method: "DELETE" });
 

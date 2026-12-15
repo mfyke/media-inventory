@@ -31,6 +31,7 @@ from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
 from fastapi.responses import JSONResponse, PlainTextResponse, Response as RawResponse  # noqa: E402
 from pydantic import BaseModel  # noqa: E402
 
+import _amazon  # noqa: E402
 import _auth as auth  # noqa: E402
 import _db as db  # noqa: E402
 import _export  # noqa: E402
@@ -674,3 +675,45 @@ async def export_amazon_listing_loader(
         media_type="application/vnd.ms-excel.sheet.macroEnabled.12",
         headers=headers,
     )
+
+
+class PushToAmazonIn(BaseModel):
+    ids: List[int]
+
+
+@app.post("/api/items/push-to-amazon")
+async def push_to_amazon(request: Request, body: PushToAmazonIn):
+    me = current_user(request)
+    if not _amazon.configured():
+        raise HTTPException(400, "Amazon SP-API is not configured (missing SPAPI_* env vars).")
+    defaults = _load_settings(me)
+    fulfillment = defaults.get("amazon_fulfillment_channel") or "DEFAULT"
+
+    with db.engine().begin() as conn:
+        rows = conn.execute(
+            db.items.select().where(
+                db.items.c.user_id == me["id"],
+                db.items.c.channel == "amazon",
+                db.items.c.id.in_(body.ids),
+            )
+        ).mappings().all()
+    items = {r["id"]: _row(r) for r in rows}
+
+    results = []
+    for item_id in body.ids:
+        item = items.get(item_id)
+        if item is None:
+            results.append({"id": item_id, "ok": False, "issues": [{"message": "Not found or not an Amazon item."}]})
+            continue
+        if not item.get("asin") and not item.get("code"):
+            results.append(
+                {"id": item_id, "sku": item["sku"], "ok": False, "issues": [{"message": "No ASIN or barcode to match an existing listing."}]}
+            )
+            continue
+        try:
+            outcome = await _amazon.push_listing(item, fulfillment)
+        except _amazon.AmazonError as e:
+            results.append({"id": item_id, "sku": item["sku"], "ok": False, "issues": [{"message": str(e)}]})
+            continue
+        results.append({"id": item_id, "sku": item["sku"], **outcome})
+    return {"results": results}

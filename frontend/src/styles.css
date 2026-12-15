@@ -146,7 +146,9 @@ ul.plain li:first-child { border-top: 0; }
 .thumb.media-other { background: var(--panel-2); }
 .item-edit { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 10px; }
 .item-edit .row { gap: 10px; }
-.select-box { width: 20px; height: 20px; flex-shrink: 0; accent-color: var(--accent); }
+.select-box { width: 22px; height: 22px; flex-shrink: 0; accent-color: var(--accent); cursor: pointer; }
+.select-all { gap: 8px; align-items: center; margin: 4px 0; font-size: 0.9em; color: var(--muted); cursor: pointer; }
+.select-all input { width: 18px; height: 18px; accent-color: var(--accent); cursor: pointer; }
 .stats-bar { justify-content: space-between; }
 .stats-bar div { display: flex; flex-direction: column; gap: 2px; }
 .stats-bar .fine { margin: 0; }
@@ -155,6 +157,10 @@ ul.plain li:first-child { border-top: 0; }
 .pager { margin: 14px 0; }
 .bulk-bar .row { margin-top: 8px; }
 .bulk-bar select { width: auto; flex: 1; }
+.bulk-bar .hint { color: var(--muted); align-self: center; }
+.push-results { list-style: none; margin: 8px 0 0; padding: 0; font-size: 0.9em; }
+.push-results li.ok { color: var(--accent); }
+.push-results li.fail { color: #c0392b; }
 
 /* scanner (shared with pricing app's component) */
 .scanner { margin-bottom: 12px; }

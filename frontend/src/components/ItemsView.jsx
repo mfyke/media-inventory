@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { bulkUpdateItems, deleteItem, listItems, updateItem } from "../api.js";
+import { bulkUpdateItems, deleteItem, listItems, pushToAmazon, updateItem } from "../api.js";
 import { CHANNELS, CONDITION_LABEL, CONDITIONS, MEDIA_ICON, STATUSES } from "../storage.js";
 
 // No photo upload: storing uploaded images would eat into the Postgres plan's storage.
@@ -208,6 +208,8 @@ function BulkBar({ categories, selected, onApplied, onClear }) {
   const [value, setValue] = useState(STATUSES[0]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
+  const [pushBusy, setPushBusy] = useState(false);
+  const [pushResults, setPushResults] = useState(null);
 
   const options = {
     status: STATUSES,
@@ -232,6 +234,20 @@ function BulkBar({ categories, selected, onApplied, onClear }) {
       setError(err.message);
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function push() {
+    setPushBusy(true);
+    setPushResults(null);
+    setError(null);
+    try {
+      const { results } = await pushToAmazon([...selected]);
+      setPushResults(results);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setPushBusy(false);
     }
   }
 
@@ -262,7 +278,22 @@ function BulkBar({ categories, selected, onApplied, onClear }) {
         )}
         <button className="primary small" onClick={apply} disabled={busy}>Apply</button>
       </div>
+      <div className="row">
+        <button className="small" onClick={push} disabled={pushBusy}>
+          {pushBusy ? "Pushing…" : "Push to Amazon"}
+        </button>
+        <small className="hint">Amazon-channel items only; updates price/condition/quantity on an existing listing directly via the API (skips the bulk upload queue).</small>
+      </div>
       {error && <p className="error">{error}</p>}
+      {pushResults && (
+        <ul className="push-results">
+          {pushResults.map((r) => (
+            <li key={r.id} className={r.ok ? "ok" : "fail"}>
+              {r.sku || `#${r.id}`}: {r.ok ? "OK" : (r.issues?.[0]?.message || "Failed")}
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }
@@ -353,6 +384,16 @@ export default function ItemsView({ categories, defaultShippingCost = 0 }) {
         </select>
         <input placeholder="Search title, SKU, code…" value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
+      {items && items.length > 0 && (
+        <label className="row select-all">
+          <input
+            type="checkbox"
+            checked={selected.size > 0 && items.every((i) => selected.has(i.id))}
+            onChange={(e) => setSelected(e.target.checked ? new Set(items.map((i) => i.id)) : new Set())}
+          />
+          Select all on this page ({items.length})
+        </label>
+      )}
       {selected.size > 0 && (
         <BulkBar categories={categories} selected={selected} onApplied={onBulkApplied} onClear={() => setSelected(new Set())} />
       )}
